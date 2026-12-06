@@ -11,20 +11,20 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 import pytest
 
-from main import (
+from rekor_monitor.main import (
     get_log_entry,
     get_latest_checkpoint,
     inclusion,
     consistency,
     main,
 )
-from merkle_proof import DefaultHasher, verify_consistency, compute_leaf_hash, verify_inclusion
-from util import extract_public_key, verify_artifact_signature
+from rekor_monitor.merkle_proof import DefaultHasher, verify_consistency, compute_leaf_hash, verify_inclusion
+from rekor_monitor.util import extract_public_key, verify_artifact_signature
 
 
 # --- Log Entry & Checkpoint Mock Tests ---
 
-@patch('main.requests.get')
+@patch('rekor_monitor.main.requests.get')
 def test_get_log_entry_mock(mock_get):
     mock_response = MagicMock()
     mock_response.status_code = 200
@@ -47,7 +47,7 @@ def test_get_log_entry_mock(mock_get):
     assert entry is not None
 
 
-@patch('main.requests.get')
+@patch('rekor_monitor.main.requests.get')
 def test_get_latest_checkpoint_mock(mock_get):
     mock_response = MagicMock()
     mock_response.status_code = 200
@@ -152,11 +152,11 @@ def test_verify_consistency_branches():
 
 # --- Full Workflow Integration & CLI Tests ---
 
-@patch('main.get_log_entry')
-@patch('main.compute_leaf_hash')
-@patch('main.verify_inclusion')
-@patch('main.extract_public_key')
-@patch('main.verify_artifact_signature')
+@patch('rekor_monitor.main.get_log_entry')
+@patch('rekor_monitor.main.compute_leaf_hash')
+@patch('rekor_monitor.main.verify_inclusion')
+@patch('rekor_monitor.main.extract_public_key')
+@patch('rekor_monitor.main.verify_artifact_signature')
 def test_inclusion_full_flow(mock_verify_sig, mock_extract, mock_verify_inc, mock_compute_hash, mock_get_entry):
     mock_get_entry.return_value = {
         "body": "eyJzcGVjIjogeyJzaWduYXR1cmUiOiB7ImNvbnRlbnQiOiAiZEdWemRDPSIsICJwdWJsaWNLZXkiOiB7ImNvbnRlbnQiOiAiZEdWemRDPSJ9fX19",
@@ -183,8 +183,8 @@ def test_inclusion_full_flow(mock_verify_sig, mock_extract, mock_verify_inc, moc
             os.remove(path)
 
 
-@patch('main.get_latest_checkpoint')
-@patch('main.requests.get')
+@patch('rekor_monitor.main.get_latest_checkpoint')
+@patch('rekor_monitor.main.requests.get')
 def test_consistency_full_flow(mock_req_get, mock_get_latest):
     mock_get_latest.return_value = {
         "treeID": "123",
@@ -204,7 +204,7 @@ def test_consistency_full_flow(mock_req_get, mock_get_latest):
     consistency(prev_checkpoint, debug=True)
 
 
-@patch('main.get_latest_checkpoint')
+@patch('rekor_monitor.main.get_latest_checkpoint')
 @patch('sys.argv', ['main.py', '--checkpoint'])
 def test_main_cli_checkpoint(mock_get_checkpoint):
     mock_get_checkpoint.return_value = {"treeID": "123", "treeSize": 1, "rootHash": "0" * 64}
@@ -214,7 +214,7 @@ def test_main_cli_checkpoint(mock_get_checkpoint):
         pass
 
 
-@patch('main.inclusion')
+@patch('rekor_monitor.main.inclusion')
 @patch('sys.argv', ['main.py', '--inclusion', '0', '--artifact', 'dummy.txt'])
 def test_main_cli_inclusion(mock_inclusion):
     try:
@@ -222,7 +222,7 @@ def test_main_cli_inclusion(mock_inclusion):
     except SystemExit:
         pass
 
-@patch('main.consistency')
+@patch('rekor_monitor.main.consistency')
 @patch('sys.argv', ['main.py', '--consistency', '--tree-id', '123', '--tree-size', '1', '--root-hash', '0' * 64])
 def test_main_cli_consistency(mock_consistency):
     try:

@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/trufflesecurity/trufflehog
-    rev: v3.82.5
+    rev: v3.100.1
     hooks:
       - id: trufflehog
         args: [--no-verification, --only-verified=false]
