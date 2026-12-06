@@ -1,6 +1,8 @@
+*.sigstore.json
 .coverage
 .idea/
 .venv/
 __pycache__/
 dist/
 node_modules/
+sbom*.json
