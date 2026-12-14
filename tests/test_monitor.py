@@ -2,29 +2,33 @@ import base64
 import datetime
 import os
 import tempfile
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-import pytest
 
 from rekor_monitor.main import (
-    get_log_entry,
-    get_latest_checkpoint,
-    inclusion,
     consistency,
+    get_latest_checkpoint,
+    get_log_entry,
+    inclusion,
     main,
 )
-from rekor_monitor.merkle_proof import DefaultHasher, verify_consistency, compute_leaf_hash, verify_inclusion
+from rekor_monitor.merkle_proof import (
+    DefaultHasher,
+    compute_leaf_hash,
+    verify_consistency,
+    verify_inclusion,
+)
 from rekor_monitor.util import extract_public_key, verify_artifact_signature
-
 
 # --- Log Entry & Checkpoint Mock Tests ---
 
-@patch('rekor_monitor.main.requests.get')
+
+@patch("rekor_monitor.main.requests.get")
 def test_get_log_entry_mock(mock_get):
     mock_response = MagicMock()
     mock_response.status_code = 200
@@ -36,9 +40,9 @@ def test_get_log_entry_mock(mock_get):
                     "logIndex": 0,
                     "treeSize": 1,
                     "hashes": [],
-                    "rootHash": "0" * 64
+                    "rootHash": "0" * 64,
                 }
-            }
+            },
         }
     }
     mock_get.return_value = mock_response
@@ -47,14 +51,14 @@ def test_get_log_entry_mock(mock_get):
     assert entry is not None
 
 
-@patch('rekor_monitor.main.requests.get')
+@patch("rekor_monitor.main.requests.get")
 def test_get_latest_checkpoint_mock(mock_get):
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = {
         "treeID": "12345",
         "treeSize": 10,
-        "rootHash": "0" * 64
+        "rootHash": "0" * 64,
     }
     mock_get.return_value = mock_response
 
@@ -70,8 +74,9 @@ def test_get_log_entry_invalid_index():
 
 # --- Merkle Proof & Cryptographic Helper Tests ---
 
+
 def test_compute_leaf_hash():
-    sample_body = base64.b64encode(b"test log entry").decode('utf-8')
+    sample_body = base64.b64encode(b"test log entry").decode("utf-8")
     leaf_hash = compute_leaf_hash(sample_body)
     assert isinstance(leaf_hash, str)
     assert len(leaf_hash) == 64  # SHA-256 hex digest length
@@ -88,11 +93,13 @@ def test_hasher_methods():
 
 
 def test_verify_inclusion_invalid_index():
-    sample_body = base64.b64encode(b"test").decode('utf-8')
+    sample_body = base64.b64encode(b"test").decode("utf-8")
     leaf_hash = compute_leaf_hash(sample_body)
 
     try:
-        verify_inclusion(DefaultHasher, index=5, size=2, leaf_hash=leaf_hash, proof=[], root="0" * 64)
+        verify_inclusion(
+            DefaultHasher, index=5, size=2, leaf_hash=leaf_hash, proof=[], root="0" * 64
+        )
     except Exception:
         pass
 
@@ -101,22 +108,23 @@ def test_extract_public_key():
     private_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
     public_key = private_key.public_key()
 
-    subject = issuer = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "Test Cert"),
-    ])
-    cert = x509.CertificateBuilder().subject_name(
-        subject
-    ).issuer_name(
-        issuer
-    ).public_key(
-        public_key
-    ).serial_number(
-        x509.random_serial_number()
-    ).not_valid_before(
-        datetime.datetime.now(datetime.timezone.utc)
-    ).not_valid_after(
-        datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)
-    ).sign(private_key, hashes.SHA256(), default_backend())
+    subject = issuer = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COMMON_NAME, "Test Cert"),
+        ]
+    )
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(issuer)
+        .public_key(public_key)
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.datetime.now(datetime.UTC))
+        .not_valid_after(
+            datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=1)
+        )
+        .sign(private_key, hashes.SHA256(), default_backend())
+    )
 
     cert_pem = cert.public_bytes(serialization.Encoding.PEM)
 
@@ -129,7 +137,7 @@ def test_verify_artifact_signature_invalid():
     private_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
     pub_key_pem = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
 
     filename = "temp_artifact.txt"
@@ -145,19 +153,24 @@ def test_verify_artifact_signature_invalid():
 
 def test_verify_consistency_branches():
     try:
-        verify_consistency(DefaultHasher, size1=2, size2=1, proof=[], root1="0" * 64, root2="0" * 64)
+        verify_consistency(
+            DefaultHasher, size1=2, size2=1, proof=[], root1="0" * 64, root2="0" * 64
+        )
     except Exception:
         pass
 
 
 # --- Full Workflow Integration & CLI Tests ---
 
-@patch('rekor_monitor.main.get_log_entry')
-@patch('rekor_monitor.main.compute_leaf_hash')
-@patch('rekor_monitor.main.verify_inclusion')
-@patch('rekor_monitor.main.extract_public_key')
-@patch('rekor_monitor.main.verify_artifact_signature')
-def test_inclusion_full_flow(mock_verify_sig, mock_extract, mock_verify_inc, mock_compute_hash, mock_get_entry):
+
+@patch("rekor_monitor.main.get_log_entry")
+@patch("rekor_monitor.main.compute_leaf_hash")
+@patch("rekor_monitor.main.verify_inclusion")
+@patch("rekor_monitor.main.extract_public_key")
+@patch("rekor_monitor.main.verify_artifact_signature")
+def test_inclusion_full_flow(
+    mock_verify_sig, mock_extract, mock_verify_inc, mock_compute_hash, mock_get_entry
+):
     mock_get_entry.return_value = {
         "body": "eyJzcGVjIjogeyJzaWduYXR1cmUiOiB7ImNvbnRlbnQiOiAiZEdWemRDPSIsICJwdWJsaWNLZXkiOiB7ImNvbnRlbnQiOiAiZEdWemRDPSJ9fX19",
         "verification": {
@@ -165,9 +178,9 @@ def test_inclusion_full_flow(mock_verify_sig, mock_extract, mock_verify_inc, moc
                 "logIndex": 0,
                 "treeSize": 1,
                 "hashes": [],
-                "rootHash": "0" * 64
+                "rootHash": "0" * 64,
             }
-        }
+        },
     }
     mock_compute_hash.return_value = "0" * 64
     mock_extract.return_value = b"dummy_pub_key"
@@ -183,59 +196,74 @@ def test_inclusion_full_flow(mock_verify_sig, mock_extract, mock_verify_inc, moc
             os.remove(path)
 
 
-@patch('rekor_monitor.main.get_latest_checkpoint')
-@patch('rekor_monitor.main.requests.get')
+@patch("rekor_monitor.main.get_latest_checkpoint")
+@patch("rekor_monitor.main.requests.get")
 def test_consistency_full_flow(mock_req_get, mock_get_latest):
     mock_get_latest.return_value = {
         "treeID": "123",
         "treeSize": 2,
-        "rootHash": "0" * 64
+        "rootHash": "0" * 64,
     }
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = {"hashes": ["0" * 64]}
     mock_req_get.return_value = mock_response
 
-    prev_checkpoint = {
-        "treeID": "123",
-        "treeSize": 1,
-        "rootHash": "1" * 64
-    }
+    prev_checkpoint = {"treeID": "123", "treeSize": 1, "rootHash": "1" * 64}
     consistency(prev_checkpoint, debug=True)
 
 
-@patch('rekor_monitor.main.get_latest_checkpoint')
-@patch('sys.argv', ['main.py', '--checkpoint'])
+@patch("rekor_monitor.main.get_latest_checkpoint")
+@patch("sys.argv", ["main.py", "--checkpoint"])
 def test_main_cli_checkpoint(mock_get_checkpoint):
-    mock_get_checkpoint.return_value = {"treeID": "123", "treeSize": 1, "rootHash": "0" * 64}
+    mock_get_checkpoint.return_value = {
+        "treeID": "123",
+        "treeSize": 1,
+        "rootHash": "0" * 64,
+    }
     try:
         main()
     except SystemExit:
         pass
 
 
-@patch('rekor_monitor.main.inclusion')
-@patch('sys.argv', ['main.py', '--inclusion', '0', '--artifact', 'dummy.txt'])
+@patch("rekor_monitor.main.inclusion")
+@patch("sys.argv", ["main.py", "--inclusion", "0", "--artifact", "dummy.txt"])
 def test_main_cli_inclusion(mock_inclusion):
     try:
         main()
     except SystemExit:
         pass
 
-@patch('rekor_monitor.main.consistency')
-@patch('sys.argv', ['main.py', '--consistency', '--tree-id', '123', '--tree-size', '1', '--root-hash', '0' * 64])
+
+@patch("rekor_monitor.main.consistency")
+@patch(
+    "sys.argv",
+    [
+        "main.py",
+        "--consistency",
+        "--tree-id",
+        "123",
+        "--tree-size",
+        "1",
+        "--root-hash",
+        "0" * 64,
+    ],
+)
 def test_main_cli_consistency(mock_consistency):
     try:
         main()
     except SystemExit:
-       pass
+        pass
+
+
 def test_inclusion_invalid_args():
     # Test inclusion with missing or invalid arguments to cover early returns
     inclusion(None, "dummy.txt")
     inclusion(-1, "dummy.txt")
 
 
-@patch('sys.argv', ['main.py', '--consistency'])
+@patch("sys.argv", ["main.py", "--consistency"])
 def test_main_cli_consistency_missing_args():
     try:
         main()
@@ -243,7 +271,7 @@ def test_main_cli_consistency_missing_args():
         pass
 
 
-@patch('sys.argv', ['main.py', '--consistency', '--tree-id', '123'])
+@patch("sys.argv", ["main.py", "--consistency", "--tree-id", "123"])
 def test_main_cli_consistency_missing_size():
     try:
         main()
@@ -251,7 +279,7 @@ def test_main_cli_consistency_missing_size():
         pass
 
 
-@patch('sys.argv', ['main.py', '--consistency', '--tree-id', '123', '--tree-size', '1'])
+@patch("sys.argv", ["main.py", "--consistency", "--tree-id", "123", "--tree-size", "1"])
 def test_main_cli_consistency_missing_hash():
     try:
         main()
