@@ -1,7 +1,7 @@
 import argparse  # ADDED: The template forgot this import!
 import base64
-import json
 import binascii
+import json
 
 import requests
 
@@ -14,6 +14,7 @@ from rekor_monitor.merkle_proof import (
 from rekor_monitor.util import extract_public_key, verify_artifact_signature
 
 REKOR_SERVER = "https://rekor.sigstore.dev"
+
 
 def get_log_entry(log_index, debug=False):
     # verify that log index value is sane
@@ -36,7 +37,7 @@ def get_verification_proof(log_index, debug=False):
         return None
 
     log_entry = get_log_entry(log_index, debug)
-    return log_entry['verification']['inclusionProof']
+    return log_entry["verification"]["inclusionProof"]
 
 
 def inclusion(log_index, artifact_filepath, debug=False):
@@ -48,20 +49,22 @@ def inclusion(log_index, artifact_filepath, debug=False):
         log_entry = get_log_entry(log_index, debug)
 
         try:
-            decoded_body = base64.b64decode(log_entry['body'], validate=True).decode('utf-8')
+            decoded_body = base64.b64decode(log_entry["body"], validate=True).decode(
+                "utf-8"
+            )
         except (binascii.Error, ValueError) as e:
             print(f"Error: Malformed base64 encoding in log entry body: {e}")
             return
 
         body_json = json.loads(decoded_body)
 
-        spec = body_json.get('spec', {})
-        if 'signature' in spec:
-            b64_signature = spec['signature']['content']
-            b64_certificate = spec['signature']['publicKey']['content']
-        elif 'signatures' in spec:
-            b64_signature = spec['signatures'][0]['signature']
-            b64_certificate = spec['signatures'][0]['verifier']
+        spec = body_json.get("spec", {})
+        if "signature" in spec:
+            b64_signature = spec["signature"]["content"]
+            b64_certificate = spec["signature"]["publicKey"]["content"]
+        elif "signatures" in spec:
+            b64_signature = spec["signatures"][0]["signature"]
+            b64_certificate = spec["signatures"][0]["verifier"]
         else:
             raise KeyError("Could not find signature in log entry spec.")
 
@@ -84,22 +87,22 @@ def inclusion(log_index, artifact_filepath, debug=False):
 
             # Extract inclusion proof directly from the already-fetched log_entry
             try:
-                proof = log_entry['verification']['inclusionProof']
+                proof = log_entry["verification"]["inclusionProof"]
             except KeyError as e:
                 print(f"Error: Could not find inclusion proof in log entry: {e}")
                 return
-        leaf_hash = compute_leaf_hash(log_entry['body'])
+        leaf_hash = compute_leaf_hash(log_entry["body"])
 
         # 2. Safely verify inclusion (catch exceptions since merkle_proof.py doesn't return bool)
         is_included = False
         try:
             verify_inclusion(
                 DefaultHasher,
-                proof['logIndex'],
-                proof['treeSize'],
+                proof["logIndex"],
+                proof["treeSize"],
                 leaf_hash,
-                proof['hashes'],
-                proof['rootHash']
+                proof["hashes"],
+                proof["rootHash"],
             )
             is_included = True
         except Exception:
@@ -110,17 +113,19 @@ def inclusion(log_index, artifact_filepath, debug=False):
         else:
             print("Offline verification failed")
 
-
     except (KeyError, ValueError, requests.exceptions.RequestException) as e:
         print(f"Verification error: {e}")
         if debug:
             import traceback
+
             traceback.print_exc()
     except Exception as e:
         print(f"An unexpected error occurred: {e}")
         if debug:
             import traceback
+
             traceback.print_exc()
+
 
 def get_latest_checkpoint(debug=False):
     """
@@ -138,7 +143,7 @@ def get_latest_checkpoint(debug=False):
             try:
                 with open("checkpoint.json", "w") as f:
                     json.dump(checkpoint_data, f, indent=2)
-            except IOError as e:
+            except OSError as e:
                 print(f"[ERROR] Failed to write checkpoint to file: {e}")
 
         return checkpoint_data
@@ -171,19 +176,14 @@ def consistency(prev_checkpoint, debug=False):
         response.raise_for_status()
         proof_data = response.json()
 
-        proof_hashes = proof_data.get('hashes', [])
+        proof_hashes = proof_data.get("hashes", [])
 
         is_consistent = False
         try:
             # EXPLICITLY matching the template's required order:
             # hasher, size1, size2, proof, root1, root2
             verify_consistency(
-                DefaultHasher,
-                prev_size,
-                curr_size,
-                proof_hashes,
-                prev_hash,
-                curr_hash
+                DefaultHasher, prev_size, curr_size, proof_hashes, prev_hash, curr_hash
             )
             is_consistent = True
         except Exception as e:
@@ -199,31 +199,51 @@ def consistency(prev_checkpoint, debug=False):
     except requests.exceptions.RequestException as e:
         print(f"[ERROR] Failed to fetch consistency proof: {e}")
 
+
 def main():
     debug = False
     parser = argparse.ArgumentParser(description="Rekor Verifier")
-    parser.add_argument('-d', '--debug', help='Debug mode',
-                        required=False, action='store_true') # Default false
-    parser.add_argument('-c', '--checkpoint', help='Obtain latest checkpoint\
-                        from Rekor Server public instance',
-                        required=False, action='store_true')
-    parser.add_argument('--inclusion', help='Verify inclusion of an\
+    parser.add_argument(
+        "-d", "--debug", help="Debug mode", required=False, action="store_true"
+    )  # Default false
+    parser.add_argument(
+        "-c",
+        "--checkpoint",
+        help="Obtain latest checkpoint\
+                        from Rekor Server public instance",
+        required=False,
+        action="store_true",
+    )
+    parser.add_argument(
+        "--inclusion",
+        help="Verify inclusion of an\
                         entry in the Rekor Transparency Log using log index\
                         and artifact filename.\
-                        Usage: --inclusion 126574567',
-                        required=False, type=int)
-    parser.add_argument('--artifact', help='Artifact filepath for verifying\
-                        signature',
-                        required=False)
-    parser.add_argument('--consistency', help='Verify consistency of a given\
-                        checkpoint with the latest checkpoint.',
-                        action='store_true')
-    parser.add_argument('--tree-id', help='Tree ID for consistency proof',
-                        required=False)
-    parser.add_argument('--tree-size', help='Tree size for consistency proof',
-                        required=False, type=int)
-    parser.add_argument('--root-hash', help='Root hash for consistency proof',
-                        required=False)
+                        Usage: --inclusion 126574567",
+        required=False,
+        type=int,
+    )
+    parser.add_argument(
+        "--artifact",
+        help="Artifact filepath for verifying\
+                        signature",
+        required=False,
+    )
+    parser.add_argument(
+        "--consistency",
+        help="Verify consistency of a given\
+                        checkpoint with the latest checkpoint.",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--tree-id", help="Tree ID for consistency proof", required=False
+    )
+    parser.add_argument(
+        "--tree-size", help="Tree size for consistency proof", required=False, type=int
+    )
+    parser.add_argument(
+        "--root-hash", help="Root hash for consistency proof", required=False
+    )
     args = parser.parse_args()
     if args.debug:
         debug = True
@@ -252,6 +272,7 @@ def main():
         prev_checkpoint["rootHash"] = args.root_hash
 
         consistency(prev_checkpoint, debug)
+
 
 if __name__ == "__main__":
     main()

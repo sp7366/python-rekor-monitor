@@ -3,6 +3,7 @@
 .idea/
 .venv/
 __pycache__/
+coverage.xml
 dist/
 node_modules/
 sbom*.json
