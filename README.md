@@ -1,5 +1,9 @@
 # Python Rekor Transparency Log Monitor
 
+[![CI](https://github.com/sp7366/python-rekor-monitor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sp7366/python-rekor-monitor/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sp7366/python-rekor-monitor/badge)](https://scorecard.dev/viewer/?uri=github.com/sp7366/python-rekor-monitor)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18130/badge)](https://www.bestpractices.dev/projects/18130)
+
 A command-line tool designed to query, monitor, and verify entries against the Rekor transparency log, providing cryptographic verification of inclusion proofs, consistency proofs, and artifact signatures.
 
 ---
