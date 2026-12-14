@@ -1,6 +1,6 @@
 [project]
 name = "python-rekor-monitor-sp7366"
-version = "0.1.0"
+version = "0.1.1"
 description = "Rekor transparency log verifier and supply chain security tool"
 authors = [
     {name = "Srinivas Ponugoti Rao", email = "sp7366@nyu.edu"}

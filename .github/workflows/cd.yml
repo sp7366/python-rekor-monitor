@@ -1,0 +1,62 @@
+name: CD Pipeline
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build-attest-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry and dependencies
+        run: |
+          pipx install poetry
+          poetry install
+
+      - name: Check tag matches pyproject version
+        run: test "v$(poetry version --short)" = "${GITHUB_REF_NAME}"
+
+      - name: Build with Poetry
+        run: poetry build
+
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          python -m venv /tmp/sbom-venv
+          /tmp/sbom-venv/bin/pip install dist/*.whl
+          poetry run cyclonedx-py environment /tmp/sbom-venv/bin/python \
+            --mc-type library --of JSON -o sbom.cdx.json
+
+      - name: Attest SBOM
+        uses: actions/attest-sbom@v3
+        with:
+          subject-path: dist/*.whl
+          sbom-path: sbom.cdx.json
+
+      - name: Upload build and SBOM as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            dist/*
+            sbom.cdx.json
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*
+            sbom.cdx.json
